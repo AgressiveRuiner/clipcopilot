@@ -401,24 +401,24 @@ fn journal_works_end_to_end() {
     press(&[VK_ESCAPE]);
     wait("окно закрылось", || !is_open());
 
-    // Вкладка iPhone.
+    // Вкладка телефона.
     open();
     press(&[VK_TAB]);
-    shot("iphone-off");
+    shot("phone-off");
     press(&[VK_RETURN]);
-    shot("iphone-setup");
+    shot("phone-setup");
     let key_file = home.join("phone.key");
-    wait("ключ iPhone", || phone::load_key(&key_file).is_some());
+    wait("ключ телефона", || phone::load_key(&key_file).is_some());
     let path = format!("/{}", phone::load_key(&key_file).unwrap());
     assert!(http(port, "GET", &path, "").ends_with(RO), "телефон получает последний текст с компьютера");
     assert!(http(port, "POST", &path, &json(code)).starts_with("HTTP/1.1 200"));
     http(port, "POST", &path, &json(address));
     sleep(Duration::from_millis(300));
-    shot("iphone");
+    shot("phone");
     press(&[VK_DOWN]);
     press(&[VK_RETURN]);
     target.expect(code);
-    assert!(http(port, "GET", &path, "").ends_with(RO), "присланное с iPhone обратно не уходит");
+    assert!(http(port, "GET", &path, "").ends_with(RO), "присланное с телефона обратно не уходит");
 
     // После перезапуска остаётся только закреплённое.
     sleep(Duration::from_millis(2500));

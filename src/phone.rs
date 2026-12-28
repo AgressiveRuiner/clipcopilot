@@ -1,6 +1,6 @@
-//! Обмен с iPhone по домашней сети через приложение «Команды».
+//! Обмен с телефоном по домашней сети: iPhone через приложение «Команды», Android через HTTP Shortcuts.
 //!
-//! iPhone не даёт программам читать буфер в фоне, поэтому обмен начинает сам телефон:
+//! Телефоны не дают программам читать буфер в фоне, поэтому обмен начинает сам телефон:
 //! `POST /<ключ>` присылает текст, `GET /<ключ>` забирает последний текст с компьютера.
 //! Ключ случайный, запросы не из локальной сети отклоняются. Соединение не зашифровано (HTTP).
 
@@ -31,7 +31,10 @@ use windows::Win32::{
     Security::Cryptography::{BCRYPT_USE_SYSTEM_PREFERRED_RNG, BCryptGenRandom},
 };
 
-use crate::store::{protect, unprotect};
+use crate::{
+    android,
+    store::{protect, unprotect},
+};
 
 const MAX_BYTES: u64 = 1024 * 1024;
 const PAGE: &str = include_str!("phone.html");
@@ -41,7 +44,7 @@ pub fn load_key(path: &Path) -> Option<String> {
     String::from_utf8(unprotect(&fs::read(path).ok()?).ok()?).ok().filter(|k| k.len() == 32)
 }
 
-/// Создаёт новый ключ. Прежние команды на iPhone после этого не работают.
+/// Создаёт новый ключ. Прежние команды на телефоне после этого не работают.
 pub fn create_key(path: &Path) -> io::Result<String> {
     let mut bytes = [0u8; 16];
     unsafe { BCryptGenRandom(None, &mut bytes, BCRYPT_USE_SYSTEM_PREFERRED_RNG) }.ok()?;
@@ -63,9 +66,9 @@ impl Phone {
     pub fn start(port: u16, key: String, on_text: impl Fn(String) + Send + 'static) -> Result<Self, String> {
         let server = Server::http((Ipv4Addr::UNSPECIFIED, port)).map_err(|e| {
             trf!(
-                "Не удалось открыть порт {port} для iPhone: {e}",
-                "Could not open port {port} for the iPhone: {e}",
-                "Portul {port} pentru iPhone nu a putut fi deschis: {e}"
+                "Не удалось открыть порт {port} для телефона: {e}",
+                "Could not open port {port} for the phone: {e}",
+                "Portul {port} pentru telefon nu a putut fi deschis: {e}"
             )
         })?;
         let server = Arc::new(server);
@@ -127,14 +130,27 @@ fn serve(mut request: Request, key: &str, port: u16, latest: &Mutex<Option<Strin
     }
     match (request.method(), page) {
         (Method::Get, "") if path.ends_with('/') => {
-            let content =
-                ui.pick(include_str!("phone.ru.html"), include_str!("phone.en.html"), include_str!("phone.ro.html"));
+            let content = if is_android(&request) {
+                ui.pick(
+                    include_str!("android.ru.html"),
+                    include_str!("android.en.html"),
+                    include_str!("android.ro.html"),
+                )
+            } else {
+                ui.pick(include_str!("phone.ru.html"), include_str!("phone.en.html"), include_str!("phone.ro.html"))
+            };
             let page = PAGE
                 .replace("{{LANG}}", ui.code())
                 .replace("{{CONTENT}}", content)
                 .replace("{{PORT}}", &port.to_string())
                 .replace("{{NAME}}", &computer_name());
             respond(request, 200, &page, "text/html; charset=utf-8");
+        }
+        // Приложение скачивает файл без Accept-Language, поэтому язык страницы указан в имени.
+        (Method::Get, page) if android_file(page).is_some() => {
+            let host = header(&request, "Host").unwrap_or_default();
+            let commands = android::shortcuts(&format!("http://{host}/{key}"), android_file(page).unwrap_or(ui));
+            respond(request, 200, &commands, "application/json");
         }
         (Method::Get, "ping") => reply(request, 200, "ok"),
         (Method::Get, "") => {
@@ -153,10 +169,7 @@ fn serve(mut request: Request, key: &str, port: u16, latest: &Mutex<Option<Strin
             }
         }
         (Method::Post, "") => {
-            let json = request
-                .headers()
-                .iter()
-                .any(|h| h.field.equiv("Content-Type") && h.value.as_str().contains("application/json"));
+            let json = header(&request, "Content-Type").is_some_and(|kind| kind.contains("application/json"));
             let mut body = Vec::new();
             if request.as_reader().take(MAX_BYTES + 1).read_to_end(&mut body).is_err() {
                 return;
@@ -177,10 +190,22 @@ fn serve(mut request: Request, key: &str, port: u16, latest: &Mutex<Option<Strin
     }
 }
 
-/// Язык самого iPhone: так названия действий на странице совпадают с тем, что показывает телефон.
+/// Язык самого телефона: так названия действий на странице совпадают с тем, что показывает телефон.
 fn language(request: &Request) -> Ui {
-    let header = request.headers().iter().find(|h| h.field.equiv("Accept-Language"));
-    preferred(header.map_or("", |h| h.value.as_str()))
+    preferred(header(request, "Accept-Language").unwrap_or_default())
+}
+
+fn header<'a>(request: &'a Request, name: &'static str) -> Option<&'a str> {
+    request.headers().iter().find(|h| h.field.equiv(name)).map(|h| h.value.as_str())
+}
+
+fn is_android(request: &Request) -> bool {
+    header(request, "User-Agent").is_some_and(|agent| agent.contains("Android"))
+}
+
+/// Язык из имени файла с командами: `android-ru.json`.
+fn android_file(page: &str) -> Option<Ui> {
+    Ui::from_code(page.strip_prefix("android-")?.strip_suffix(".json")?)
 }
 
 /// Первый знакомый язык из заголовка. Если таких нет, язык программы.
@@ -201,9 +226,10 @@ fn text_from(body: &[u8], json: bool, ui: Ui) -> Result<String, (u16, &'static s
     match text {
         // Нулевой символ оборвал бы текст в буфере обмена.
         Some(text) if !text.contains('\0') && !text.trim().is_empty() => Ok(text),
-        Some(text) if text.trim().is_empty() => {
-            Err((400, ui.pick("Буфер iPhone пуст", "The iPhone clipboard is empty", "Clipboardul iPhone este gol")))
-        }
+        Some(text) if text.trim().is_empty() => Err((
+            400,
+            ui.pick("Буфер телефона пуст", "The phone clipboard is empty", "Clipboardul telefonului este gol"),
+        )),
         _ => Err((
             415,
             ui.pick(
@@ -333,6 +359,15 @@ mod tests {
         assert!(texts.try_recv().is_err());
         let (status, page) = call(port, "GET", &format!("{path}/"), "", "");
         assert!(status == 200 && !page.contains("{{"));
+
+        // Команды для Android: тот же адрес и ключ, язык из имени файла.
+        let (status, file) = call(port, "GET", &format!("{path}/android-ro.json"), "", "");
+        let file: serde_json::Value = serde_json::from_str(&file).unwrap();
+        let commands = &file["categories"][0]["shortcuts"];
+        assert_eq!((status, commands[0]["url"].as_str()), (200, Some(format!("http://pc{path}").as_str())));
+        assert_eq!(commands[1]["name"], "De pe calculator");
+        assert_eq!(commands[0]["bodyContent"], format!("{{{{{}}}}}", file["variables"][0]["id"].as_str().unwrap()));
+        assert_eq!(call(port, "GET", &format!("{path}/android-de.json"), "", "").0, 404);
 
         drop(phone);
         assert!(TcpStream::connect((Ipv4Addr::LOCALHOST, port)).is_err(), "порт должен закрыться");

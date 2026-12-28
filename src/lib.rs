@@ -1,6 +1,7 @@
 #[cfg(not(windows))]
 compile_error!("ClipCopilot собирается только под Windows");
 
+pub mod android;
 pub mod app;
 pub mod autostart;
 pub mod clip;

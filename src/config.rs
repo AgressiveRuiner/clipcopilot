@@ -113,7 +113,7 @@ impl Config {
 pub struct Paths {
     pub config: PathBuf,
     pub history: PathBuf,
-    /// Ключ обмена с iPhone. Нет файла — обмен выключен.
+    /// Ключ обмена с телефоном. Нет файла — обмен выключен.
     pub phone_key: PathBuf,
 }
 

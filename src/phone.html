@@ -14,10 +14,12 @@ h1 { font-size: 28px; line-height: 1.2; margin: 0 0 8px; }
 h2 { font-size: 20px; margin: 0 0 8px; }
 p { margin: 0 0 12px; }
 section { background: var(--card); border-radius: 14px; padding: 16px; margin-top: 16px; }
-ol { margin: 0; padding-left: 24px; }
+ol, ul { margin: 0; padding-left: 24px; }
 li { margin-bottom: 8px; }
 input { width: 100%; font: 15px ui-monospace, monospace; padding: 12px; border: 1px solid var(--dim); border-radius: 10px; background: transparent; color: var(--text); }
-button { width: 100%; min-height: 48px; margin-top: 10px; border: 0; border-radius: 10px; background: var(--accent); color: var(--card); font: 600 17px -apple-system, sans-serif; }
+button, .button { display: block; width: 100%; min-height: 48px; margin-top: 10px; border: 0; border-radius: 10px; background: var(--accent); color: var(--card); font: 600 17px -apple-system, sans-serif; }
+.button { padding: 11px 12px; text-align: center; text-decoration: none; }
+a { color: var(--accent); }
 .dim { color: var(--dim); font-size: 15px; }
 </style>
 </head>
@@ -25,21 +27,31 @@ button { width: 100%; min-height: 48px; margin-top: 10px; border: 0; border-radi
 <main>
 {{CONTENT}}</main>
 <script>
-const field = document.getElementById("address");
-const button = document.getElementById("copy");
 const key = location.pathname.split("/")[1];
-field.value = location.origin + "/" + key;
+const field = document.getElementById("address"); // только для iPhone
+const load = document.getElementById("import"); // только для Android
+
+function use(address) {
+  if (field) field.value = address;
+  if (load) {
+    const file = `${address}/android-${document.documentElement.lang}.json`;
+    // Открывает приложение напрямую: ссылка через сайт приложения показала бы ему ключ.
+    load.href = "http-shortcuts://import?url=" + encodeURIComponent(file);
+    document.getElementById("file").href = file;
+  }
+}
+use(location.origin + "/" + key);
 
 // Адрес с именем компьютера лучше: он не изменится вместе с IP. Но работает не в каждой сети.
 const name = "{{NAME}}";
 if (name) {
   const stable = "http://" + name.toLowerCase() + ".local:{{PORT}}/" + key;
-  fetch(stable + "/ping", { mode: "no-cors" }).then(() => { field.value = stable; }, () => {
+  fetch(stable + "/ping", { mode: "no-cors" }).then(() => use(stable), () => {
     document.getElementById("unstable").hidden = false;
   });
 }
 
-button.addEventListener("click", () => {
+document.getElementById("copy")?.addEventListener("click", ({ target: button }) => {
   field.focus();
   field.setSelectionRange(0, field.value.length);
   button.textContent = document.execCommand("copy") ? button.dataset.copied : button.dataset.manual;

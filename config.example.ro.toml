@@ -8,7 +8,7 @@ language = "auto"
 # iar ClipCopilot se deschide cu un clic pe pictograma de lângă ceas.
 intercept_win_v = true
 
-# Portul pentru schimbul cu iPhone. Rămâne închis până când schimbul este activat în fila iPhone.
+# Portul pentru schimbul cu telefonul. Rămâne închis până când schimbul este activat în fila Telefon.
 phone_port = 8765
 
 [history]
