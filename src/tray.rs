@@ -41,6 +41,7 @@ pub struct Tray {
 
 impl Tray {
     pub fn new(on_command: impl Fn(Command) + Send + Sync + 'static) -> Result<Self, String> {
+        textcopilot::look::follow_dark_menus();
         // Тексты ставит `translate`.
         let item = |id: &str| MenuItem::with_id(id, "", true, None);
         let (open, pause, autostart) = (item("open"), item("pause"), item("autostart"));
@@ -132,10 +133,10 @@ impl Tray {
     }
 }
 
-/// Планшет с листом: синий, на паузе серый.
+/// Планшет с листом: терракотовый, на паузе серый.
 fn draw(paused: bool) -> Result<Icon, String> {
     const SIZE: u32 = 32;
-    let board = if paused { [0x8B, 0x94, 0x9E] } else { [0x1F, 0x6F, 0xEB] };
+    let board = if paused { [0x7A, 0x7A, 0x7A] } else { [0xD9, 0x77, 0x57] };
     let mut rgba = Vec::with_capacity((SIZE * SIZE * 4) as usize);
     for y in 0..SIZE {
         for x in 0..SIZE {

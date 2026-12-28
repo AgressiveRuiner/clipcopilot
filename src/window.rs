@@ -2,7 +2,10 @@
 
 use std::rc::Rc;
 
-use textcopilot::i18n::tr;
+use textcopilot::{
+    i18n::tr,
+    look::{self, Palette},
+};
 use windows::{
     Win32::{
         Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM},
@@ -14,7 +17,6 @@ use windows::{
         },
         System::{
             LibraryLoader::GetModuleHandleW,
-            Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW},
             Threading::{AttachThreadInput, GetCurrentThreadId},
         },
         UI::{
@@ -59,35 +61,6 @@ const DELETE: &str = "\u{E74D}";
 const SEARCH: &str = "\u{E721}";
 const BACK: &str = "\u{E72B}";
 const QR: &str = "\u{ED14}";
-
-struct Theme {
-    background: u32,
-    card: u32,
-    selected: u32,
-    text: u32,
-    dim: u32,
-    accent: u32,
-    error: u32,
-}
-
-const DARK: Theme = Theme {
-    background: 0x202020,
-    card: 0x2B2B2B,
-    selected: 0x353535,
-    text: 0xFFFFFF,
-    dim: 0xA6A6A6,
-    accent: 0x60A5FA,
-    error: 0xFF8A80,
-};
-const LIGHT: Theme = Theme {
-    background: 0xF3F3F3,
-    card: 0xFFFFFF,
-    selected: 0xE8EEF7,
-    text: 0x1B1B1B,
-    dim: 0x616161,
-    accent: 0x1F6FEB,
-    error: 0xB3261E,
-};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Hit {
@@ -141,7 +114,7 @@ pub struct Window {
     /// `None` только на время рисования.
     painter: Option<Painter>,
     dpi: u32,
-    light: bool,
+    look: &'static Palette,
     pub visible: bool,
     pub query: String,
     pub only_pinned: bool,
@@ -198,7 +171,7 @@ impl Window {
                 hwnd,
                 painter: Some(Painter::new()?),
                 dpi: 96,
-                light: false,
+                look: look::current(),
                 visible: false,
                 query: String::new(),
                 only_pinned: false,
@@ -226,9 +199,9 @@ impl Window {
             let (mut dpi, mut dpi_y) = (96, 96);
             let _ = GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut dpi, &mut dpi_y);
             self.dpi = dpi;
-            self.light = is_light();
+            self.look = look::current();
             self.reset_painter();
-            let dark = BOOL::from(!self.light);
+            let dark = BOOL::from(self.look == &look::DARK);
             let _ = DwmSetWindowAttribute(
                 self.hwnd,
                 DWMWA_USE_IMMERSIVE_DARK_MODE,
@@ -436,7 +409,7 @@ impl Window {
     }
 
     fn draw(&self, frame: &mut Frame) {
-        let theme = if self.light { &LIGHT } else { &DARK };
+        let theme = self.look;
         frame.clear(theme.background);
         match &self.view {
             View::Results => self.draw_results_header(frame, theme),
@@ -483,7 +456,7 @@ impl Window {
         self.tab == Origin::Phone && self.view != View::PhoneOff
     }
 
-    fn draw_tabs(&self, frame: &Frame, theme: &Theme) {
+    fn draw_tabs(&self, frame: &Frame, theme: &Palette) {
         for (origin, column) in TAB_COLUMNS {
             let (rect, active) = (tab_button(column), origin == self.tab);
             let label = match origin {
@@ -501,7 +474,7 @@ impl Window {
         }
     }
 
-    fn draw_phone(&self, frame: &Frame, theme: &Theme) {
+    fn draw_phone(&self, frame: &Frame, theme: &Palette) {
         let text = |y: f32, h: f32, text: &str| frame.text(text, Rect::new(PAD, y, WIDTH - 2.0 * PAD, h), theme.text);
         let label = match &self.view {
             View::PhoneSetup(Some(address)) => {
@@ -568,7 +541,7 @@ impl Window {
         }
     }
 
-    fn draw_search(&self, frame: &Frame, theme: &Theme) {
+    fn draw_search(&self, frame: &Frame, theme: &Palette) {
         let field = Rect::new(PAD, SEARCH_TOP, WIDTH - 2.0 * PAD - 44.0, 36.0);
         frame.fill(field, 6.0, theme.card);
         frame.fill(Rect::new(field.x + 2.0, field.y + 34.0, field.w - 4.0, 2.0), 1.0, theme.accent);
@@ -589,15 +562,15 @@ impl Window {
 
         let filter = filter_button();
         frame.fill(filter, 6.0, if self.only_pinned { theme.accent } else { theme.card });
-        frame.centered(PIN, Font::Icon, filter, if self.only_pinned { theme.background } else { theme.text });
+        frame.centered(PIN, Font::Icon, filter, if self.only_pinned { theme.on_accent } else { theme.text });
     }
 
-    fn draw_results_header(&self, frame: &Frame, theme: &Theme) {
+    fn draw_results_header(&self, frame: &Frame, theme: &Palette) {
         frame.centered(BACK, Font::Icon, Rect::new(PAD, PAD, 28.0, 36.0), theme.text);
         frame.line(self.results_title, Font::Body, Rect::new(PAD + 36.0, PAD, 300.0, 36.0), theme.text);
     }
 
-    fn draw_card(&self, frame: &mut Frame, theme: &Theme, row: &Row, rect: Rect, selected: bool) {
+    fn draw_card(&self, frame: &mut Frame, theme: &Palette, row: &Row, rect: Rect, selected: bool) {
         frame.fill(rect, 6.0, if selected { theme.selected } else { theme.card });
         if selected {
             frame.outline(rect, 6.0, 1.5, theme.accent);
@@ -628,7 +601,7 @@ impl Window {
         }
     }
 
-    fn draw_footer(&self, frame: &Frame, theme: &Theme) {
+    fn draw_footer(&self, frame: &Frame, theme: &Palette) {
         let (text, color) = match &self.status {
             Status::Hint(text) => (*text, theme.dim),
             Status::Busy(text) => (*text, theme.accent),
@@ -709,22 +682,6 @@ fn delete_button(card: Rect) -> Rect {
 fn pin_button(card: Rect) -> Rect {
     let delete = delete_button(card);
     Rect { x: delete.x - 28.0, ..delete }
-}
-
-fn is_light() -> bool {
-    let (mut value, mut size) = (0u32, 4u32);
-    let read = unsafe {
-        RegGetValueW(
-            HKEY_CURRENT_USER,
-            w!(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"),
-            w!("AppsUseLightTheme"),
-            RRF_RT_REG_DWORD,
-            None,
-            Some((&raw mut value).cast()),
-            Some(&mut size),
-        )
-    };
-    read.is_ok() && value != 0
 }
 
 /// Точка на экране, у которой открыть окно, и высота строки под ней.
