@@ -60,6 +60,10 @@ Fereastra, meniul și mesajele sunt în română, rusă sau engleză. Implicit p
 
 Pagina de configurare pentru telefon se deschide în limba telefonului, ca numele acțiunilor să fie aceleași cu cele de pe ecran. Traducerea funcționează în continuare doar din engleză în rusă și română.
 
+## Aspect
+
+Culorile provin din tema [„Clay”](https://github.com/AgressiveRuiner/winrust-clay): fundal gri închis și accent teracotă. Dacă aplicațiile Windows sunt setate pe modul luminos, și fereastra este luminoasă.
+
 ## Taste
 
 | Tastă | Acțiune |

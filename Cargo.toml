@@ -1,6 +1,6 @@
 [package]
 name = "clipcopilot"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2024"
 rust-version = "1.95"
 description = "Журнал буфера обмена по Win+V с правкой и переводом через TextCopilot (Windows 11)"
@@ -14,7 +14,7 @@ qrcodegen = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # Движок, детектор языка и профиль стиля берутся прямо из TextCopilot.
-textcopilot = { git = "https://github.com/AgressiveRuiner/textcopilot", rev = "3b55fe9651ec224a0710eb3483ea59ee31dd324e" }
+textcopilot = { git = "https://github.com/AgressiveRuiner/textcopilot", rev = "2e6305d0eaec353b17188b5e82ea8e8a1c63cce7" }
 tiny_http = { version = "0.12", default-features = false }
 tokio = { version = "1", features = ["rt", "time"] }
 toml = "1"
@@ -52,6 +52,7 @@ features = [
 
 [build-dependencies]
 embed-manifest = "1"
+embed-resource = "3"
 
 [profile.release]
 opt-level = "s"

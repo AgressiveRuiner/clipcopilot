@@ -60,6 +60,10 @@ The window, menu and messages are in English, Russian or Romanian. By default th
 
 The phone setup page opens in the language of the phone, so that the action names match what you see. Translation still works only from English into Russian and Romanian.
 
+## Look
+
+The colours come from the [“Clay” theme](https://github.com/AgressiveRuiner/winrust-clay): a dark grey background and a terracotta accent. When Windows apps are set to light, the window is light too.
+
 ## Keys
 
 | Key | Action |
