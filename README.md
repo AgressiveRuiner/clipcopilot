@@ -5,6 +5,7 @@
 **Журнал буфера обмена по Win+V: поиск, картинки, перевод через TextCopilot и вкладка для iPhone**
 
 ![Windows 11](https://img.shields.io/badge/Windows-11-0078D4)
+[![Сборка и тесты](https://github.com/AgressiveRuiner/clipcopilot/actions/workflows/ci.yml/badge.svg)](https://github.com/AgressiveRuiner/clipcopilot/actions/workflows/ci.yml)
 ![Rust 1.95+](https://img.shields.io/badge/Rust-1.95%2B-B7410E)
 [![Лицензия MIT](https://img.shields.io/badge/%D0%9B%D0%B8%D1%86%D0%B5%D0%BD%D0%B7%D0%B8%D1%8F-MIT-green)](LICENSE)
 
@@ -100,6 +101,8 @@ ClipCopilot работает вместе с [WinRust](https://github.com/HuhDep
 - Перехватчик клавиатуры нужен для `Win+V`: Windows не отдаёт это сочетание иначе. Он сравнивает только код клавиши и ничего не записывает. Весь код в [`src/hook.rs`](src/hook.rs).
 
 ## Ограничения
+
+Первая версия. Автотесты проходят на Windows, но обмен ещё не проверен с настоящим iPhone, а правка и перевод проверены с имитацией Claude API.
 
 - В окнах, запущенных от администратора, `Win+V` открывает встроенный журнал: Windows не показывает обычным программам нажатия в таких окнах.
 - В браузерах и программах на Electron журнал открывается у мыши, а не у текстового курсора.
