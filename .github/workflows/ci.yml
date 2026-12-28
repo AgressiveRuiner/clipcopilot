@@ -68,6 +68,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           sha256sum clipcopilot.exe > clipcopilot.exe.sha256
-          gh release create "$GITHUB_REF_NAME" clipcopilot.exe clipcopilot.exe.sha256 \
-            --repo "$GITHUB_REPOSITORY" --title "ClipCopilot $GITHUB_REF_NAME" \
-            --notes "Скачайте clipcopilot.exe и запустите. Как начать: https://github.com/$GITHUB_REPOSITORY#установка"
+          # Выпуск мог быть создан на сайте вместе с тегом: тогда только добавляем файлы.
+          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 ||
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "ClipCopilot $GITHUB_REF_NAME" \
+              --notes "Скачайте clipcopilot.exe и запустите. Как начать: https://github.com/$GITHUB_REPOSITORY#установка"
+          gh release upload "$GITHUB_REF_NAME" clipcopilot.exe clipcopilot.exe.sha256 --repo "$GITHUB_REPOSITORY" --clobber
