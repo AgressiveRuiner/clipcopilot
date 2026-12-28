@@ -1,0 +1,31 @@
+# ClipCopilot: %APPDATA%\ClipCopilot\config.toml
+# Modificările sunt preluate în câteva secunde, nu este nevoie de repornire.
+
+# Limba ferestrei, a meniului și a mesajelor: "auto" (ca în Windows), "ru", "en" sau "ro".
+language = "auto"
+
+# true: Win+V deschide ClipCopilot. false: rămâne istoricul integrat în Windows,
+# iar ClipCopilot se deschide cu un clic pe pictograma de lângă ceas.
+intercept_win_v = true
+
+# Portul pentru schimbul cu iPhone. Rămâne închis până când schimbul este activat în fila iPhone.
+phone_port = 8765
+
+[history]
+# Câte elemente se rețin. Cele fixate nu intră la socoteală și nu se șterg.
+max_items = 200
+# Elementele mai mari nu se salvează, MB.
+max_item_mb = 16
+# false: după ieșire rămân doar elementele fixate.
+# true: tot istoricul se păstrează pe disc. În ambele cazuri fișierul este criptat pentru contul dvs. Windows.
+keep_after_restart = false
+# Ce se copiază din aceste programe nu se reține. Majusculele nu contează.
+excluded_processes = [
+    "1Password.exe",
+    "Bitwarden.exe",
+    "KeePass.exe",
+    "KeePassXC.exe",
+    "Dashlane.exe",
+    "LastPass.exe",
+    "ProtonPass.exe",
+]

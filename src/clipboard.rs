@@ -3,6 +3,7 @@
 use std::{path::Path, slice, thread::sleep, time::Duration};
 
 use textcopilot::foreground::Target;
+use textcopilot::{i18n::tr, trf};
 use windows::{
     Win32::{
         Foundation::{CloseHandle, GlobalFree, HANDLE, HGLOBAL, HWND},
@@ -56,7 +57,12 @@ impl Opened {
             }
             sleep(Duration::from_millis(10));
         }
-        Err("Буфер обмена занят другой программой, попробуйте ещё раз".into())
+        Err(tr(
+            "Буфер обмена занят другой программой, попробуйте ещё раз",
+            "Another program is using the clipboard, try again",
+            "Clipboardul este folosit de alt program, încercați din nou",
+        )
+        .into())
     }
 }
 
@@ -189,7 +195,13 @@ fn files() -> Option<Vec<String>> {
 /// Кладёт запись в буфер обмена. `plain` убирает оформление текста.
 pub fn put(window: HWND, clip: &Clip, plain: bool) -> Result<(), String> {
     let _open = Opened::new(window)?;
-    unsafe { EmptyClipboard() }.map_err(|e| format!("Не удалось очистить буфер обмена: {e}"))?;
+    unsafe { EmptyClipboard() }.map_err(|e| {
+        trf!(
+            "Не удалось очистить буфер обмена: {e}",
+            "Could not clear the clipboard: {e}",
+            "Clipboardul nu a putut fi golit: {e}"
+        )
+    })?;
     let mut written = true;
     if let Kind::Text(text) = &clip.kind {
         let wide: Vec<u8> = text.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect();
@@ -204,7 +216,16 @@ pub fn put(window: HWND, clip: &Clip, plain: bool) -> Result<(), String> {
             Format::Named(name) => write(named(name), data),
         };
     }
-    if written { Ok(()) } else { Err("Windows не приняла данные в буфер обмена".into()) }
+    if written {
+        Ok(())
+    } else {
+        Err(tr(
+            "Windows не приняла данные в буфер обмена",
+            "Windows did not accept the data into the clipboard",
+            "Windows nu a acceptat datele în clipboard",
+        )
+        .into())
+    }
 }
 
 fn pid_of(window: HWND) -> u32 {

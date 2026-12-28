@@ -1,0 +1,31 @@
+# ClipCopilot: %APPDATA%\ClipCopilot\config.toml
+# Changes are picked up within a couple of seconds, no restart needed.
+
+# Language of the window, menu and messages: "auto" (same as Windows), "ru", "en" or "ro".
+language = "auto"
+
+# true: Win+V opens ClipCopilot. false: the built-in Windows history stays,
+# and ClipCopilot opens with a click on the icon near the clock.
+intercept_win_v = true
+
+# Port for iPhone sharing. It stays closed until sharing is turned on in the iPhone tab.
+phone_port = 8765
+
+[history]
+# How many items to remember. Pinned ones do not count and are not removed.
+max_items = 200
+# Larger items are not saved, MB.
+max_item_mb = 16
+# false: only pinned items stay after exit.
+# true: the whole history is kept on disk. Either way the file is encrypted for your Windows account.
+keep_after_restart = false
+# What is copied from these programs is not remembered. Letter case does not matter.
+excluded_processes = [
+    "1Password.exe",
+    "Bitwarden.exe",
+    "KeePass.exe",
+    "KeePassXC.exe",
+    "Dashlane.exe",
+    "LastPass.exe",
+    "ProtonPass.exe",
+]

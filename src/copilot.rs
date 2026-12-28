@@ -11,8 +11,10 @@ use std::{
 use textcopilot::{
     config::{Behavior, Engine, Paths},
     engine::{self, ClaudeEngine, Outcome},
+    i18n::tr,
     lang_detect::{self, Lang},
     style::StyleStore,
+    trf,
 };
 
 /// Что TextCopilot может сделать с текстом.
@@ -25,8 +27,8 @@ pub enum Action {
 impl Action {
     pub fn label(self) -> &'static str {
         match self {
-            Action::Translate => "Перевести",
-            Action::Fix => "Исправить",
+            Action::Translate => tr("Перевести", "Translate", "Traduce"),
+            Action::Fix => tr("Исправить", "Correct", "Corectează"),
         }
     }
 }
@@ -87,7 +89,11 @@ async fn ask(text: &str) -> Answer {
     let core = text.trim();
     let length = core.chars().count();
     if length > max_chars {
-        return Err(format!("В тексте {length} символов, а предел TextCopilot {max_chars}"));
+        return Err(trf!(
+            "В тексте {length} символов, а предел TextCopilot {max_chars}",
+            "The text has {length} characters, the TextCopilot limit is {max_chars}",
+            "Textul are {length} caractere, limita TextCopilot este {max_chars}"
+        ));
     }
     let profile = StyleStore::new(paths.profile).load().map_err(|e| capitalize(&e.to_string()))?;
     let engine = ClaudeEngine::new(&config).map_err(|e| capitalize(&e.to_string()))?;
@@ -99,12 +105,22 @@ async fn ask(text: &str) -> Answer {
 
 fn variants(outcome: Outcome, source: &str) -> Answer {
     match outcome {
-        Outcome::Translated { ru, ro } => {
-            Ok(vec![Variant { label: "Русский", text: ru }, Variant { label: "Румынский", text: ro }])
+        Outcome::Translated { ru, ro } => Ok(vec![
+            Variant { label: tr("Русский", "Russian", "Rusă"), text: ru },
+            Variant { label: tr("Румынский", "Romanian", "Română"), text: ro },
+        ]),
+        Outcome::Fixed { text, .. } if text.trim() == source => {
+            Err(tr("Исправлять нечего", "Nothing to correct", "Nu este nimic de corectat").into())
         }
-        Outcome::Fixed { text, .. } if text.trim() == source => Err("Исправлять нечего".into()),
-        Outcome::Fixed { text, .. } => Ok(vec![Variant { label: "Исправлено", text }]),
-        Outcome::Unsupported => Err("Поддерживаются только английский, русский и румынский".into()),
+        Outcome::Fixed { text, .. } => {
+            Ok(vec![Variant { label: tr("Исправлено", "Corrected", "Corectat"), text }])
+        }
+        Outcome::Unsupported => Err(tr(
+            "Поддерживаются только английский, русский и румынский",
+            "Only English, Russian and Romanian are supported",
+            "Sunt acceptate doar engleza, rusa și româna",
+        )
+        .into()),
     }
 }
 

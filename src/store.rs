@@ -2,6 +2,7 @@
 
 use std::{fs, io, path::Path, slice};
 
+use textcopilot::i18n::tr;
 use windows::Win32::{
     Foundation::{HLOCAL, LocalFree},
     Security::Cryptography::{CRYPT_INTEGER_BLOB, CRYPTPROTECT_UI_FORBIDDEN, CryptProtectData, CryptUnprotectData},
@@ -29,7 +30,11 @@ pub fn load(path: &Path) -> io::Result<Vec<Clip>> {
     let plain = unprotect(&data)?;
     let (version, rest) = postcard::take_from_bytes::<u8>(&plain).map_err(io::Error::other)?;
     if version != VERSION {
-        return Err(io::Error::other("файл создан другой версией программы"));
+        return Err(io::Error::other(tr(
+            "файл создан другой версией программы",
+            "the file was created by another version of the program",
+            "fișierul a fost creat de altă versiune a programului",
+        )));
     }
     postcard::from_bytes(rest).map_err(io::Error::other)
 }

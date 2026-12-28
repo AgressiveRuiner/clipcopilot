@@ -1,5 +1,6 @@
 //! Автозапуск через `HKCU\…\Run`: только для текущего пользователя, без прав администратора.
 
+use textcopilot::trf;
 use windows::{
     Win32::{
         Foundation::{ERROR_FILE_NOT_FOUND, WIN32_ERROR},
@@ -18,7 +19,13 @@ fn command() -> std::io::Result<String> {
 }
 
 fn check(result: WIN32_ERROR) -> Result<(), String> {
-    result.ok().map_err(|e| format!("Не удалось изменить автозапуск: {e}"))
+    result.ok().map_err(|e| {
+        trf!(
+            "Не удалось изменить автозапуск: {e}",
+            "Could not change autostart: {e}",
+            "Pornirea automată nu a putut fi modificată: {e}"
+        )
+    })
 }
 
 pub fn install() -> Result<(), String> {

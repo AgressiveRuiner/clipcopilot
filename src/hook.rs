@@ -7,6 +7,7 @@ use std::{
     thread,
 };
 
+use textcopilot::trf;
 use windows::Win32::{
     Foundation::{HWND, LPARAM, LRESULT, WPARAM},
     System::{
@@ -54,7 +55,11 @@ pub fn start(window: HWND) -> Result<(), String> {
         let mut hook = match set() {
             Ok(hook) => hook,
             Err(e) => {
-                let _ = sender.send(Err(format!("Не удалось перехватить Win+V: {e}")));
+                let _ = sender.send(Err(trf!(
+                    "Не удалось перехватить Win+V: {e}",
+                    "Could not intercept Win+V: {e}",
+                    "Win+V nu a putut fi interceptat: {e}"
+                )));
                 return;
             }
         };

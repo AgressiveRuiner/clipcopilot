@@ -14,6 +14,10 @@ use std::{
     time::Duration,
 };
 
+use textcopilot::{
+    i18n::{self, Ui},
+    trf,
+};
 use tiny_http::{Header, Method, Request, Response, Server};
 use windows::Win32::{
     NetworkManagement::{
@@ -57,8 +61,13 @@ pub struct Phone {
 impl Phone {
     /// `on_text` вызывается в потоке сервера.
     pub fn start(port: u16, key: String, on_text: impl Fn(String) + Send + 'static) -> Result<Self, String> {
-        let server = Server::http((Ipv4Addr::UNSPECIFIED, port))
-            .map_err(|e| format!("Не удалось открыть порт {port} для iPhone: {e}"))?;
+        let server = Server::http((Ipv4Addr::UNSPECIFIED, port)).map_err(|e| {
+            trf!(
+                "Не удалось открыть порт {port} для iPhone: {e}",
+                "Could not open port {port} for the iPhone: {e}",
+                "Portul {port} pentru iPhone nu a putut fi deschis: {e}"
+            )
+        })?;
         let server = Arc::new(server);
         let latest = Arc::new(Mutex::new(None));
         let port = server.server_addr().to_ip().map_or(port, |a| a.port());
@@ -108,16 +117,23 @@ impl Drop for Phone {
 }
 
 fn serve(mut request: Request, key: &str, port: u16, latest: &Mutex<Option<String>>, on_text: &impl Fn(String)) {
+    let ui = language(&request);
     let local = request.remote_addr().is_some_and(|a| is_local(a.ip()));
     let path = request.url().trim_start_matches('/').to_owned();
     let (given, page) = path.split_once('/').unwrap_or((&path, ""));
     if !local || !same(given, key) {
-        reply(request, 403, "Неверный адрес или ключ");
+        reply(request, 403, ui.pick("Неверный адрес или ключ", "Wrong address or key", "Adresă sau cheie greșită"));
         return;
     }
     match (request.method(), page) {
         (Method::Get, "") if path.ends_with('/') => {
-            let page = PAGE.replace("{{PORT}}", &port.to_string()).replace("{{NAME}}", &computer_name());
+            let content =
+                ui.pick(include_str!("phone.ru.html"), include_str!("phone.en.html"), include_str!("phone.ro.html"));
+            let page = PAGE
+                .replace("{{LANG}}", ui.code())
+                .replace("{{CONTENT}}", content)
+                .replace("{{PORT}}", &port.to_string())
+                .replace("{{NAME}}", &computer_name());
             respond(request, 200, &page, "text/html; charset=utf-8");
         }
         (Method::Get, "ping") => reply(request, 200, "ok"),
@@ -125,7 +141,15 @@ fn serve(mut request: Request, key: &str, port: u16, latest: &Mutex<Option<Strin
             let text = latest.lock().unwrap_or_else(PoisonError::into_inner).clone();
             match text {
                 Some(text) => reply(request, 200, &text),
-                None => reply(request, 404, "На компьютере пока нет скопированного текста"),
+                None => reply(
+                    request,
+                    404,
+                    ui.pick(
+                        "На компьютере пока нет скопированного текста",
+                        "No text has been copied on the computer yet",
+                        "Pe calculator nu a fost copiat încă niciun text",
+                    ),
+                ),
             }
         }
         (Method::Post, "") => {
@@ -137,22 +161,37 @@ fn serve(mut request: Request, key: &str, port: u16, latest: &Mutex<Option<Strin
             if request.as_reader().take(MAX_BYTES + 1).read_to_end(&mut body).is_err() {
                 return;
             }
-            match text_from(&body, json) {
+            match text_from(&body, json, ui) {
                 Ok(text) => {
                     on_text(text);
-                    reply(request, 200, "Отправлено на компьютер");
+                    reply(
+                        request,
+                        200,
+                        ui.pick("Отправлено на компьютер", "Sent to the computer", "Trimis la calculator"),
+                    );
                 }
                 Err((status, message)) => reply(request, status, message),
             }
         }
-        _ => reply(request, 404, "Нет такой страницы"),
+        _ => reply(request, 404, ui.pick("Нет такой страницы", "No such page", "Pagina nu există")),
     }
 }
 
+/// Язык самого iPhone: так названия действий на странице совпадают с тем, что показывает телефон.
+fn language(request: &Request) -> Ui {
+    let header = request.headers().iter().find(|h| h.field.equiv("Accept-Language"));
+    preferred(header.map_or("", |h| h.value.as_str()))
+}
+
+/// Первый знакомый язык из заголовка. Если таких нет, язык программы.
+fn preferred(header: &str) -> Ui {
+    header.split(',').find_map(|part| Ui::from_code(part.split(';').next()?.trim())).unwrap_or_else(i18n::current)
+}
+
 /// «Команды» присылают JSON с полем `text`. Обычный текст тоже подходит.
-fn text_from(body: &[u8], json: bool) -> Result<String, (u16, &'static str)> {
+fn text_from(body: &[u8], json: bool, ui: Ui) -> Result<String, (u16, &'static str)> {
     if body.len() as u64 > MAX_BYTES {
-        return Err((413, "Текст больше 1 МБ"));
+        return Err((413, ui.pick("Текст больше 1 МБ", "The text is larger than 1 MB", "Textul depășește 1 MB")));
     }
     let text = if json {
         serde_json::from_slice::<serde_json::Value>(body).ok().and_then(|v| Some(v.get("text")?.as_str()?.to_owned()))
@@ -162,8 +201,17 @@ fn text_from(body: &[u8], json: bool) -> Result<String, (u16, &'static str)> {
     match text {
         // Нулевой символ оборвал бы текст в буфере обмена.
         Some(text) if !text.contains('\0') && !text.trim().is_empty() => Ok(text),
-        Some(text) if text.trim().is_empty() => Err((400, "Буфер iPhone пуст")),
-        _ => Err((415, "Пока можно отправить только текст")),
+        Some(text) if text.trim().is_empty() => {
+            Err((400, ui.pick("Буфер iPhone пуст", "The iPhone clipboard is empty", "Clipboardul iPhone este gol")))
+        }
+        _ => Err((
+            415,
+            ui.pick(
+                "Пока можно отправить только текст",
+                "Only text can be sent for now",
+                "Deocamdată se poate trimite doar text",
+            ),
+        )),
     }
 }
 
@@ -289,6 +337,13 @@ mod tests {
         drop(phone);
         assert!(TcpStream::connect((Ipv4Addr::LOCALHOST, port)).is_err(), "порт должен закрыться");
         Phone::start(port, key.into(), |_| {}).expect("обмен должен включаться снова");
+    }
+
+    #[test]
+    fn page_speaks_the_language_of_the_phone() {
+        assert_eq!(preferred("ro-MD,ro;q=0.9,en;q=0.8"), Ui::Ro);
+        assert_eq!(preferred("uk-UA, en-US;q=0.7"), Ui::En);
+        assert_eq!(preferred(""), i18n::current());
     }
 
     #[test]

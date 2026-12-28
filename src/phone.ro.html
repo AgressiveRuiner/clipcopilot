@@ -1,0 +1,33 @@
+<h1>Clipboard comun cu calculatorul</h1>
+<p>Creați o singură dată două scurtături în aplicația Scurtături. Ambele folosesc această adresă:</p>
+
+<section>
+<input id="address" readonly aria-label="Adresa calculatorului">
+<button id="copy" type="button" data-copied="Copiat" data-manual="Selectat, copiați manual">Copiază adresa</button>
+<p class="dim" id="note" style="margin: 10px 0 0">Adresa conține cheia dvs. secretă. Nu o trimiteți nimănui.
+<span id="unstable" hidden>Dacă routerul atribuie calculatorului alt IP, adresa din scurtături va trebui actualizată.</span></p>
+</section>
+
+<section>
+<h2>De pe iPhone pe calculator</h2>
+<ol>
+<li>Scurtătură nouă, adăugați acțiunea <b>„Obținere conținut clipboard”</b>.</li>
+<li>Adăugați <b>„Obținere conținut URL”</b> și lipiți adresa.</li>
+<li>Deschideți opțiunile acțiunii. Metodă: <b>POST</b>, corp solicitare: <b>JSON</b>.</li>
+<li>Adăugați un câmp de tip text. Cheie: <b>text</b>, valoare: variabila <b>„Clipboard”</b>.</li>
+</ol>
+</section>
+
+<section>
+<h2>De pe calculator pe iPhone</h2>
+<ol>
+<li>Scurtătură nouă, adăugați <b>„Obținere conținut URL”</b> și lipiți adresa. Lăsați metoda <b>GET</b>.</li>
+<li>Adăugați <b>„Copiere în clipboard”</b>.</li>
+</ol>
+</section>
+
+<section>
+<h2>Pornire prin apăsare</h2>
+<p>Configurări → Accesibilitate → Atingere → Apăsare spate. Atribuiți o scurtătură la „Apăsare dublă”, cealaltă la „Apăsare triplă”.</p>
+<p class="dim" style="margin: 0">La prima pornire iPhone-ul cere acces la rețeaua locală și la clipboard: permiteți. iPhone-ul și calculatorul trebuie să fie în aceeași rețea Wi-Fi.</p>
+</section>

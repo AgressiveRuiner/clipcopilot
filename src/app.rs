@@ -11,7 +11,11 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-use textcopilot::foreground::{self, KEY_V, Target};
+use textcopilot::{
+    foreground::{self, KEY_V, Target},
+    i18n::{self, tr},
+    trf,
+};
 use windows::{
     Win32::{
         Foundation::{ERROR_ALREADY_EXISTS, GetLastError, HWND, LPARAM, WPARAM},
@@ -53,10 +57,6 @@ const SETTLE_MS: u32 = 40;
 /// он успевает закончить, и временная копия в журнал не попадает.
 const SETTLE_WITH_TEXTCOPILOT_MS: u32 = 300;
 const TEMPORARY_COPY: Duration = Duration::from_secs(3);
-
-const HINT: &str = "Enter: вставить    Shift+Enter: без оформления";
-const HINT_COPY: &str = "Enter: скопировать, затем вставьте через Ctrl+V";
-const HINT_RESULTS: &str = "Enter: вставить    Esc: назад";
 
 pub enum Event {
     Open,
@@ -110,33 +110,51 @@ pub fn run() -> Result<(), String> {
         return Ok(());
     }
 
-    let paths = Paths::prepare().map_err(|e| format!("Не удалось создать папку настроек: {e}"))?;
+    let paths = Paths::prepare().map_err(|e| {
+        trf!(
+            "Не удалось создать папку настроек: {e}",
+            "Could not create the settings folder: {e}",
+            "Folderul de setări nu a putut fi creat: {e}"
+        )
+    })?;
     let (events, inbox) = mpsc::channel();
     let _ = EVENTS.set(events);
-    let window = Window::new().map_err(|e| format!("Не удалось создать окно: {e}"))?;
+    let window = Window::new().map_err(|e| {
+        trf!("Не удалось создать окно: {e}", "Could not create the window: {e}", "Fereastra nu a putut fi creată: {e}")
+    })?;
     WINDOW.store(window.hwnd.0 as isize, Ordering::SeqCst);
 
     let (config, config_error) = match Config::load(&paths.config) {
         Ok(config) => (config, None),
         Err(e) => (Config::default(), Some(e)),
     };
+    i18n::set(config.language);
     let (saved, history_error) = match store::load(&paths.history) {
         Ok(clips) => (clips, None),
         Err(e) => {
             // Не затираем файл, который не смогли прочитать.
             let copy = paths.history.with_extension("damaged");
             let _ = std::fs::rename(&paths.history, &copy);
-            (
-                Vec::new(),
-                Some(format!("Не удалось прочитать закреплённые записи: {e}\nФайл сохранён как {}", copy.display())),
-            )
+            let copy = copy.display();
+            let error = trf!(
+                "Не удалось прочитать закреплённые записи: {e}\nФайл сохранён как {copy}",
+                "Could not read the pinned items: {e}\nThe file was kept as {copy}",
+                "Elementele fixate nu au putut fi citite: {e}\nFișierul a fost păstrat ca {copy}"
+            );
+            (Vec::new(), Some(error))
         }
     };
 
     let tray = Tray::new(|command| post(Event::Tray(command)))?;
     tray.set_autostart(autostart::is_enabled());
     unsafe {
-        AddClipboardFormatListener(window.hwnd).map_err(|e| format!("Не удалось следить за буфером обмена: {e}"))?;
+        AddClipboardFormatListener(window.hwnd).map_err(|e| {
+            trf!(
+                "Не удалось следить за буфером обмена: {e}",
+                "Could not watch the clipboard: {e}",
+                "Clipboardul nu a putut fi urmărit: {e}"
+            )
+        })?;
         SetTimer(Some(window.hwnd), TIMER_TICK, 2000, None);
     }
     hook::start(window.hwnd)?;
@@ -292,10 +310,21 @@ impl App {
         let path = &self.paths.phone_key;
         // Ключ уже есть, если обмен остановлен паузой или занятым портом: команды на iPhone должны остаться рабочими.
         let result = match phone::load_key(path) {
-            _ if self.paused => Err("Программа на паузе. Возобновите её в меню у часов".to_owned()),
+            _ if self.paused => Err(tr(
+                "Программа на паузе. Возобновите её в меню у часов",
+                "The program is paused. Resume it from the menu near the clock",
+                "Programul este în pauză. Reluați-l din meniul de lângă ceas",
+            )
+            .to_owned()),
             Some(_) => self.start_phone(),
             None => phone::create_key(path)
-                .map_err(|e| format!("Не удалось создать ключ: {e}"))
+                .map_err(|e| {
+                    trf!(
+                        "Не удалось создать ключ: {e}",
+                        "Could not create the key: {e}",
+                        "Cheia nu a putut fi creată: {e}"
+                    )
+                })
                 .and_then(|_| self.start_phone()),
         };
         match result {
@@ -356,9 +385,19 @@ impl App {
         self.window.action = text.as_deref().and_then(action_for);
         self.window.can_swap = text.is_some_and(|t| layout::swap(&t).is_some());
         self.window.status = Status::Hint(match (self.window.view == View::Results, &self.target) {
-            (_, None) => HINT_COPY,
-            (true, _) => HINT_RESULTS,
-            (false, _) => HINT,
+            (_, None) => tr(
+                "Enter: скопировать, затем вставьте через Ctrl+V",
+                "Enter: copy, then paste with Ctrl+V",
+                "Enter: copiază, apoi lipiți cu Ctrl+V",
+            ),
+            (true, _) => {
+                tr("Enter: вставить    Esc: назад", "Enter: paste    Esc: back", "Enter: lipește    Esc: înapoi")
+            }
+            (false, _) => tr(
+                "Enter: вставить    Shift+Enter: без оформления",
+                "Enter: paste    Shift+Enter: plain text",
+                "Enter: lipește    Shift+Enter: fără formatare",
+            ),
         });
         self.window.paint();
     }
@@ -495,7 +534,10 @@ impl App {
         let swapped = self.selected().and_then(|(_, clip)| layout::swap(clip.as_text()?));
         if let Some(text) = swapped {
             self.request += 1;
-            self.show_results("Другая раскладка", vec![Variant { label: "Готово к вставке", text }]);
+            self.show_results(
+                tr("Другая раскладка", "Other keyboard layout", "Altă tastatură"),
+                vec![Variant { label: tr("Готово к вставке", "Ready to paste", "Gata de lipit"), text }],
+            );
         }
     }
 
@@ -508,7 +550,11 @@ impl App {
         {
             self.request += 1;
             self.copilot.ask(self.request, text.to_owned());
-            self.window.status = Status::Busy("TextCopilot обрабатывает текст…");
+            self.window.status = Status::Busy(tr(
+                "TextCopilot обрабатывает текст…",
+                "TextCopilot is processing the text…",
+                "TextCopilot prelucrează textul…",
+            ));
             self.window.paint();
         }
     }
@@ -518,7 +564,9 @@ impl App {
             return;
         }
         match answer {
-            Ok(variants) => self.show_results("Ответ TextCopilot", variants),
+            Ok(variants) => {
+                self.show_results(tr("Ответ TextCopilot", "TextCopilot’s answer", "Răspunsul TextCopilot"), variants)
+            }
             Err(e) => {
                 self.window.status = Status::Error(e);
                 self.window.paint();
@@ -611,6 +659,8 @@ impl App {
         self.config_time = time;
         match Config::load(&self.paths.config) {
             Ok(config) => {
+                i18n::set(config.language);
+                self.tray.translate();
                 self.history.set_limit(config.history.max_items);
                 hook::set_enabled(config.intercept_win_v && !self.paused);
                 let port_changed = config.phone_port != self.config.phone_port;
@@ -632,7 +682,11 @@ impl App {
             return;
         }
         if let Err(e) = store::save(&self.paths.history, &clips) {
-            self.alert(&format!("Не удалось сохранить закреплённые записи: {e}"));
+            self.alert(&trf!(
+                "Не удалось сохранить закреплённые записи: {e}",
+                "Could not save the pinned items: {e}",
+                "Elementele fixate nu au putut fi salvate: {e}"
+            ));
         }
     }
 

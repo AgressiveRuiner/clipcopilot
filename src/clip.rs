@@ -6,6 +6,7 @@ use std::{
 };
 
 use serde::{Deserialize, Serialize};
+use textcopilot::{i18n::tr, trf};
 
 pub const CF_DIB: u32 = 8;
 pub const CF_UNICODETEXT: u32 = 13;
@@ -96,9 +97,13 @@ impl Clip {
     pub fn details(&self, now: u64) -> String {
         let mut parts = Vec::new();
         match &self.kind {
-            Kind::Image { width, height } => parts.push(format!("Картинка {width}×{height}")),
-            Kind::Files(files) if files.len() > 1 => parts.push(format!("Файлы: {}", files.len())),
-            Kind::Files(_) => parts.push("Файл".into()),
+            Kind::Image { width, height } => {
+                parts.push(trf!("Картинка {width}×{height}", "Image {width}×{height}", "Imagine {width}×{height}"))
+            }
+            Kind::Files(files) if files.len() > 1 => {
+                parts.push(format!("{}: {}", tr("Файлы", "Files", "Fișiere"), files.len()))
+            }
+            Kind::Files(_) => parts.push(tr("Файл", "File", "Fișier").into()),
             Kind::Text(_) => {}
         }
         parts.extend(self.source.clone());
@@ -114,7 +119,7 @@ impl Clip {
             || match &self.kind {
                 Kind::Text(text) => found(text),
                 Kind::Files(files) => files.iter().any(|f| found(f)),
-                Kind::Image { .. } => "картинка".contains(needle),
+                Kind::Image { .. } => ["картинка", "image", "imagine"].iter().any(|word| word.contains(needle)),
             }
     }
 }
@@ -135,10 +140,19 @@ pub fn now() -> u64 {
 
 fn ago(seconds: u64) -> String {
     match seconds {
-        0..60 => "только что".into(),
-        60..3600 => format!("{} мин назад", seconds / 60),
-        3600..86400 => format!("{} ч назад", seconds / 3600),
-        _ => format!("{} дн. назад", seconds / 86400),
+        0..60 => tr("только что", "just now", "chiar acum").into(),
+        60..3600 => {
+            let n = seconds / 60;
+            trf!("{n} мин назад", "{n} min ago", "acum {n} min")
+        }
+        3600..86400 => {
+            let n = seconds / 3600;
+            trf!("{n} ч назад", "{n} h ago", "acum {n} h")
+        }
+        _ => {
+            let n = seconds / 86400;
+            trf!("{n} дн. назад", "{n} d ago", "acum {n} z.")
+        }
     }
 }
 

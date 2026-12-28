@@ -1,0 +1,33 @@
+<h1>Shared clipboard with your computer</h1>
+<p>Create two shortcuts once in the Shortcuts app. Both use this address:</p>
+
+<section>
+<input id="address" readonly aria-label="Computer address">
+<button id="copy" type="button" data-copied="Copied" data-manual="Selected, copy it manually">Copy address</button>
+<p class="dim" id="note" style="margin: 10px 0 0">The address contains your secret key. Do not send it to anyone.
+<span id="unstable" hidden>If the router gives the computer a new IP, you will need to update the address in the shortcuts.</span></p>
+</section>
+
+<section>
+<h2>From iPhone to computer</h2>
+<ol>
+<li>New shortcut, add the action <b>Get Clipboard</b>.</li>
+<li>Add <b>Get Contents of URL</b> and paste the address.</li>
+<li>Expand the action’s options. Method: <b>POST</b>, Request Body: <b>JSON</b>.</li>
+<li>Add a text field. Key: <b>text</b>, value: the <b>Clipboard</b> variable.</li>
+</ol>
+</section>
+
+<section>
+<h2>From computer to iPhone</h2>
+<ol>
+<li>New shortcut, add <b>Get Contents of URL</b> and paste the address. Leave the method as <b>GET</b>.</li>
+<li>Add <b>Copy to Clipboard</b>.</li>
+</ol>
+</section>
+
+<section>
+<h2>Start with a tap</h2>
+<p>Settings → Accessibility → Touch → Back Tap. Assign one shortcut to Double Tap and the other to Triple Tap.</p>
+<p class="dim" style="margin: 0">On the first run the iPhone asks for access to the local network and the clipboard: allow it. The iPhone and the computer must be on the same Wi-Fi.</p>
+</section>

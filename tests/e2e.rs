@@ -325,7 +325,15 @@ fn journal_works_end_to_end() {
     let home = std::env::temp_dir().join(format!("clipcopilot-e2e-{}", unsafe { GetCurrentProcessId() }));
     fs::create_dir_all(&home).unwrap();
     let port = 18765;
-    fs::write(home.join("config.toml"), format!("phone_port = {port}\n")).unwrap();
+    // Проверка от языка не зависит, он нужен для снимков.
+    let language = std::env::var("CLIPCOPILOT_LANGUAGE").unwrap_or_else(|_| "ru".into());
+    let (code, address) = match language.as_str() {
+        "en" => ("SMS code: 4821", "10 Main Street, entrance 2, door code 38"),
+        "ro" => ("Cod din SMS: 4821", "str. Pușkin 10, scara 2, cod interfon 38"),
+        _ => ("Код из СМС: 4821", "ул. Пушкина, 10, подъезд 2, код домофона 38"),
+    };
+    let json = |text: &str| serde_json::json!({ "text": text }).to_string();
+    fs::write(home.join("config.toml"), format!("language = \"{language}\"\nphone_port = {port}\n")).unwrap();
     let launch = || {
         let app = Command::new(env!("CARGO_BIN_EXE_clipcopilot"))
             .env("CLIPCOPILOT_HOME", &home)
@@ -396,19 +404,20 @@ fn journal_works_end_to_end() {
     // Вкладка iPhone.
     open();
     press(&[VK_TAB]);
+    shot("iphone-off");
     press(&[VK_RETURN]);
     shot("iphone-setup");
     let key_file = home.join("phone.key");
     wait("ключ iPhone", || phone::load_key(&key_file).is_some());
     let path = format!("/{}", phone::load_key(&key_file).unwrap());
     assert!(http(port, "GET", &path, "").ends_with(RO), "телефон получает последний текст с компьютера");
-    assert!(http(port, "POST", &path, r#"{"text":"Код из СМС: 4821"}"#).starts_with("HTTP/1.1 200"));
-    http(port, "POST", &path, r#"{"text":"ул. Пушкина, 10, подъезд 2, код домофона 38"}"#);
+    assert!(http(port, "POST", &path, &json(code)).starts_with("HTTP/1.1 200"));
+    http(port, "POST", &path, &json(address));
     sleep(Duration::from_millis(300));
     shot("iphone");
     press(&[VK_DOWN]);
     press(&[VK_RETURN]);
-    target.expect("Код из СМС: 4821");
+    target.expect(code);
     assert!(http(port, "GET", &path, "").ends_with(RO), "присланное с iPhone обратно не уходит");
 
     // После перезапуска остаётся только закреплённое.

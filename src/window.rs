@@ -2,6 +2,7 @@
 
 use std::rc::Rc;
 
+use textcopilot::i18n::tr;
 use windows::{
     Win32::{
         Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM},
@@ -451,10 +452,22 @@ impl Window {
         }
         if self.rows.is_empty() {
             let text = match () {
-                _ if !self.query.is_empty() => "Ничего не найдено",
-                _ if self.only_pinned => "Закреплённых записей нет.\nВыберите запись и нажмите Ctrl+P",
-                _ if self.tab == Origin::Phone => "С iPhone пока ничего не пришло",
-                _ => "Журнал пуст.\nСкопируйте что-нибудь",
+                _ if !self.query.is_empty() => tr("Ничего не найдено", "Nothing found", "Nu s-a găsit nimic"),
+                _ if self.only_pinned => tr(
+                    "Закреплённых записей нет.\nВыберите запись и нажмите Ctrl+P",
+                    "No pinned items.\nSelect an item and press Ctrl+P",
+                    "Nu există elemente fixate.\nSelectați un element și apăsați Ctrl+P",
+                ),
+                _ if self.tab == Origin::Phone => tr(
+                    "С iPhone пока ничего не пришло",
+                    "Nothing has arrived from the iPhone yet",
+                    "Încă nu a sosit nimic de pe iPhone",
+                ),
+                _ => tr(
+                    "Журнал пуст.\nСкопируйте что-нибудь",
+                    "The history is empty.\nCopy something",
+                    "Istoricul este gol.\nCopiați ceva",
+                ),
             };
             frame.centered(text, Font::Body, Rect::new(PAD, self.list_top(), WIDTH - 2.0 * PAD, 160.0), theme.dim);
         }
@@ -474,7 +487,7 @@ impl Window {
         for (origin, column) in TAB_COLUMNS {
             let (rect, active) = (tab_button(column), origin == self.tab);
             let label = match origin {
-                Origin::Computer => "Компьютер",
+                Origin::Computer => tr("Компьютер", "Computer", "Calculator"),
                 Origin::Phone => "iPhone",
             };
             if active {
@@ -495,36 +508,56 @@ impl Window {
                 text(
                     SEARCH_TOP,
                     3.0 * LINE,
-                    "Наведите камеру iPhone на код и откройте страницу. На ней показано, как за пару минут настроить обмен.",
+                    tr(
+                        "Наведите камеру iPhone на код и откройте страницу. На ней показано, как за пару минут настроить обмен.",
+                        "Point the iPhone camera at the code and open the page. It shows how to set up sharing in a couple of minutes.",
+                        "Îndreptați camera iPhone spre cod și deschideți pagina. Ea arată cum se configurează schimbul în câteva minute.",
+                    ),
                 );
                 draw_qr(frame, address, Rect::new((WIDTH - QR_SIZE) / 2.0, SEARCH_TOP + 70.0, QR_SIZE, QR_SIZE));
                 text(
                     SEARCH_TOP + 70.0 + QR_SIZE + 16.0,
                     3.0 * LINE,
-                    "iPhone и компьютер должны быть в одной сети Wi-Fi. Код содержит секретный ключ: не показывайте его другим.",
+                    tr(
+                        "iPhone и компьютер должны быть в одной сети Wi-Fi. Код содержит секретный ключ: не показывайте его другим.",
+                        "The iPhone and the computer must be on the same Wi-Fi. The code contains a secret key: do not show it to others.",
+                        "iPhone-ul și calculatorul trebuie să fie în aceeași rețea Wi-Fi. Codul conține o cheie secretă: nu îl arătați altora.",
+                    ),
                 );
-                "Отключить iPhone"
+                tr("Отключить iPhone", "Disconnect iPhone", "Deconectează iPhone-ul")
             }
             View::PhoneSetup(None) => {
                 text(
                     SEARCH_TOP,
                     4.0 * LINE,
-                    "Компьютер не подключён к домашней сети. Подключитесь к тому же Wi-Fi, что и iPhone, и откройте вкладку снова.",
+                    tr(
+                        "Компьютер не подключён к домашней сети. Подключитесь к тому же Wi-Fi, что и iPhone, и откройте вкладку снова.",
+                        "The computer is not on a home network. Connect to the same Wi-Fi as the iPhone and open the tab again.",
+                        "Calculatorul nu este conectat la rețeaua de acasă. Conectați-vă la același Wi-Fi ca iPhone-ul și redeschideți fila.",
+                    ),
                 );
-                "Отключить iPhone"
+                tr("Отключить iPhone", "Disconnect iPhone", "Deconectează iPhone-ul")
             }
             _ => {
                 text(
                     SEARCH_TOP,
                     5.0 * LINE,
-                    "Скопировали на iPhone, дважды коснулись задней панели, и текст появился здесь. И обратно: другой жест забирает последний текст с компьютера.",
+                    tr(
+                        "Скопировали на iPhone, дважды коснулись задней панели, и текст появился здесь. И обратно: другой жест забирает последний текст с компьютера.",
+                        "Copy on the iPhone, double-tap its back, and the text appears here. And the other way: another gesture takes the latest text from the computer.",
+                        "Copiați pe iPhone, apăsați de două ori pe spatele lui, iar textul apare aici. Și invers: alt gest preia ultimul text de pe calculator.",
+                    ),
                 );
                 text(
                     SEARCH_TOP + 6.0 * LINE,
                     5.0 * LINE,
-                    "Обмен идёт напрямую по домашней сети, без облака. Windows может спросить о доступе к сети: разрешите его для частных сетей.",
+                    tr(
+                        "Обмен идёт напрямую по домашней сети, без облака. Windows может спросить о доступе к сети: разрешите его для частных сетей.",
+                        "Data goes directly over your home network, without the cloud. Windows may ask about network access: allow it for private networks.",
+                        "Datele trec direct prin rețeaua de acasă, fără cloud. Windows poate întreba despre accesul la rețea: permiteți-l pentru rețelele private.",
+                    ),
                 );
-                "Включить обмен с iPhone"
+                tr("Включить обмен с iPhone", "Turn on iPhone sharing", "Activează schimbul cu iPhone")
             }
         };
         let button = phone_button();
@@ -547,7 +580,7 @@ impl Window {
             query = &query[query.chars().next().map_or(0, char::len_utf8)..];
         }
         if query.is_empty() {
-            frame.line("Поиск", Font::Body, Rect { x: text.x + 4.0, ..text }, theme.dim);
+            frame.line(tr("Поиск", "Search", "Căutare"), Font::Body, Rect { x: text.x + 4.0, ..text }, theme.dim);
         } else {
             frame.line(query, Font::Body, text, theme.text);
         }
@@ -616,7 +649,7 @@ impl Window {
             frame.fill(rect, 6.0, theme.card);
             frame.centered(label, Font::Body, rect, if enabled { theme.text } else { theme.dim });
         };
-        button(layout_button(), "Раскладка  Ctrl+L", self.can_swap);
+        button(layout_button(), tr("Раскладка  Ctrl+L", "Layout  Ctrl+L", "Tastatură  Ctrl+L"), self.can_swap);
         let label = self.action.map_or("TextCopilot", Action::label);
         button(copilot_button(), &format!("{label}  Ctrl+T"), self.action.is_some());
     }

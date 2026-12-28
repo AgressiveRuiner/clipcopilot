@@ -1,7 +1,8 @@
 //! Значок у часов и его меню.
 
-use std::sync::Arc;
+use std::{cell::Cell, sync::Arc};
 
+use textcopilot::i18n::tr;
 use tray_icon::{
     Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent,
     menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem},
@@ -30,22 +31,29 @@ pub struct Tray {
     icon: TrayIcon,
     pause: MenuItem,
     autostart: MenuItem,
+    open: MenuItem,
+    clear: MenuItem,
+    config: MenuItem,
+    exit: MenuItem,
+    paused: Cell<bool>,
+    autostart_enabled: Cell<bool>,
 }
 
 impl Tray {
     pub fn new(on_command: impl Fn(Command) + Send + Sync + 'static) -> Result<Self, String> {
-        let item = |id: &str, text: &str| MenuItem::with_id(id, text, true, None);
-        let pause = item("pause", "");
-        let autostart = item("autostart", "");
+        // Тексты ставит `translate`.
+        let item = |id: &str| MenuItem::with_id(id, "", true, None);
+        let (open, pause, autostart) = (item("open"), item("pause"), item("autostart"));
+        let (clear, config, exit) = (item("clear"), item("config"), item("exit"));
         let menu = Menu::with_items(&[
-            &item("open", "Открыть журнал\tWin+V"),
+            &open,
             &pause,
             &autostart,
             &PredefinedMenuItem::separator(),
-            &item("clear", "Очистить, кроме закреплённого"),
-            &item("config", "Открыть настройки"),
+            &clear,
+            &config,
             &PredefinedMenuItem::separator(),
-            &item("exit", "Выход"),
+            &exit,
         ])
         .map_err(|e| e.to_string())?;
 
@@ -68,8 +76,18 @@ impl Tray {
             .with_icon(draw(false)?)
             .build()
             .map_err(|e| e.to_string())?;
-        let tray = Self { icon, pause, autostart };
-        tray.set_paused(false);
+        let tray = Self {
+            icon,
+            pause,
+            autostart,
+            open,
+            clear,
+            config,
+            exit,
+            paused: Cell::new(false),
+            autostart_enabled: Cell::new(false),
+        };
+        tray.translate();
         Ok(tray)
     }
 
@@ -77,16 +95,40 @@ impl Tray {
         if let Ok(icon) = draw(paused) {
             let _ = self.icon.set_icon(Some(icon));
         }
-        let _ = self.icon.set_tooltip(Some(if paused { "ClipCopilot: на паузе" } else { "ClipCopilot: Win+V" }));
-        self.pause.set_text(if paused { "Возобновить" } else { "Пауза" });
+        self.paused.set(paused);
+        self.translate();
     }
 
     pub fn set_autostart(&self, enabled: bool) {
-        self.autostart.set_text(if enabled {
-            "Выключить автозапуск"
+        self.autostart_enabled.set(enabled);
+        self.translate();
+    }
+
+    /// Обновляет тексты меню и подсказку: сменился язык, пауза или автозапуск.
+    pub fn translate(&self) {
+        self.open.set_text(tr("Открыть журнал\tWin+V", "Open history\tWin+V", "Deschide istoricul\tWin+V"));
+        self.clear.set_text(tr(
+            "Очистить, кроме закреплённого",
+            "Clear all except pinned",
+            "Golește, cu excepția celor fixate",
+        ));
+        self.config.set_text(tr("Открыть настройки", "Open settings", "Deschide setările"));
+        self.exit.set_text(tr("Выход", "Exit", "Ieșire"));
+        self.autostart.set_text(if self.autostart_enabled.get() {
+            tr("Выключить автозапуск", "Turn off autostart", "Dezactivează pornirea automată")
         } else {
-            "Включить автозапуск"
+            tr("Включить автозапуск", "Turn on autostart", "Activează pornirea automată")
         });
+        let (pause, tip) = if self.paused.get() {
+            (
+                tr("Возобновить", "Resume", "Reia"),
+                tr("ClipCopilot: на паузе", "ClipCopilot: paused", "ClipCopilot: în pauză"),
+            )
+        } else {
+            (tr("Пауза", "Pause", "Pauză"), "ClipCopilot: Win+V")
+        };
+        self.pause.set_text(pause);
+        let _ = self.icon.set_tooltip(Some(tip));
     }
 }
 

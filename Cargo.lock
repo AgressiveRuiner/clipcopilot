@@ -192,7 +192,7 @@ dependencies = [
 
 [[package]]
 name = "clipcopilot"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "embed-manifest",
  "postcard",
@@ -1519,7 +1519,7 @@ dependencies = [
 [[package]]
 name = "textcopilot"
 version = "0.1.0"
-source = "git+https://github.com/AgressiveRuiner/textcopilot?rev=570f2e807749e9981a33e722deae9d9eb7f9d678#570f2e807749e9981a33e722deae9d9eb7f9d678"
+source = "git+https://github.com/AgressiveRuiner/textcopilot?rev=3b55fe9651ec224a0710eb3483ea59ee31dd324e#3b55fe9651ec224a0710eb3483ea59ee31dd324e"
 dependencies = [
  "anthropic",
  "arboard",

@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="{{LANG}}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ClipCopilot и iPhone</title>
+<title>ClipCopilot</title>
 <style>
 :root { color-scheme: light dark; --card: #fff; --back: #f2f2f7; --text: #111; --dim: #636366; --accent: #1f6feb; }
 @media (prefers-color-scheme: dark) { :root { --card: #1c1c1e; --back: #000; --text: #fff; --dim: #a1a1a6; --accent: #60a5fa; } }
@@ -23,39 +23,7 @@ button { width: 100%; min-height: 48px; margin-top: 10px; border: 0; border-radi
 </head>
 <body>
 <main>
-<h1>Общий буфер с компьютером</h1>
-<p>Один раз создайте две команды в приложении «Команды». Обе используют этот адрес:</p>
-
-<section>
-<input id="address" readonly aria-label="Адрес компьютера">
-<button id="copy" type="button">Скопировать адрес</button>
-<p class="dim" id="note" style="margin: 10px 0 0">В адресе есть ваш секретный ключ. Никому его не отправляйте.</p>
-</section>
-
-<section>
-<h2>С iPhone на компьютер</h2>
-<ol>
-<li>Новая команда, добавьте действие <b>«Получить буфер обмена»</b>.</li>
-<li>Добавьте <b>«Получить содержимое URL»</b> и вставьте адрес.</li>
-<li>Раскройте параметры действия. Метод: <b>POST</b>, тело запроса: <b>JSON</b>.</li>
-<li>Добавьте текстовое поле. Ключ: <b>text</b>, значение: переменная <b>«Буфер обмена»</b>.</li>
-</ol>
-</section>
-
-<section>
-<h2>С компьютера на iPhone</h2>
-<ol>
-<li>Новая команда, добавьте <b>«Получить содержимое URL»</b> и вставьте адрес. Метод оставьте <b>GET</b>.</li>
-<li>Добавьте <b>«Скопировать в буфер обмена»</b>.</li>
-</ol>
-</section>
-
-<section>
-<h2>Запуск касанием</h2>
-<p>Настройки → Универсальный доступ → Касание, внизу пункт о касании задней панели. Назначьте одну команду на двойное касание, другую на тройное.</p>
-<p class="dim" style="margin: 0">При первом запуске iPhone спросит доступ к локальной сети и буферу обмена: разрешите. iPhone и компьютер должны быть в одной сети Wi-Fi.</p>
-</section>
-</main>
+{{CONTENT}}</main>
 <script>
 const field = document.getElementById("address");
 const button = document.getElementById("copy");
@@ -67,14 +35,14 @@ const name = "{{NAME}}";
 if (name) {
   const stable = "http://" + name.toLowerCase() + ".local:{{PORT}}/" + key;
   fetch(stable + "/ping", { mode: "no-cors" }).then(() => { field.value = stable; }, () => {
-    document.getElementById("note").append(" Если роутер выдаст компьютеру другой IP, адрес в командах придётся обновить.");
+    document.getElementById("unstable").hidden = false;
   });
 }
 
 button.addEventListener("click", () => {
   field.focus();
   field.setSelectionRange(0, field.value.length);
-  button.textContent = document.execCommand("copy") ? "Скопировано" : "Выделено, скопируйте вручную";
+  button.textContent = document.execCommand("copy") ? button.dataset.copied : button.dataset.manual;
 });
 </script>
 </body>
