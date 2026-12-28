@@ -1,0 +1,73 @@
+name: Сборка и тесты
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Получить код
+        uses: actions/checkout@v7
+      - name: Установить Rust
+        run: rustup toolchain install stable --profile minimal --component rustfmt,clippy
+      - name: Проверить форматирование
+        run: cargo fmt --check
+      - name: Проверить код (clippy)
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Запустить тесты
+        run: cargo test --locked
+
+      - name: Проверить программу на рабочем столе
+        shell: pwsh
+        run: |
+          $theme = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
+          New-Item $theme -Force | Out-Null
+          Set-ItemProperty $theme AppsUseLightTheme 0 -Type DWord
+          $env:CLIPCOPILOT_SHOTS = "$env:RUNNER_TEMP\shots"
+          cargo test --locked --test e2e -- --ignored
+      - name: Сохранить снимки окна
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: shots
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore
+
+      - name: Собрать программу
+        run: cargo build --locked --release
+      - name: Сохранить готовую программу
+        uses: actions/upload-artifact@v7
+        with:
+          name: clipcopilot-windows-x64
+          path: target/release/clipcopilot.exe
+          if-no-files-found: error
+
+  release:
+    name: Выпуск
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Получить готовую программу
+        uses: actions/download-artifact@v7
+        with:
+          name: clipcopilot-windows-x64
+      - name: Опубликовать
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum clipcopilot.exe > clipcopilot.exe.sha256
+          gh release create "$GITHUB_REF_NAME" clipcopilot.exe clipcopilot.exe.sha256 \
+            --repo "$GITHUB_REPOSITORY" --title "ClipCopilot $GITHUB_REF_NAME" \
+            --notes "Скачайте clipcopilot.exe и запустите. Как начать: https://github.com/$GITHUB_REPOSITORY#установка"

@@ -1,0 +1,28 @@
+# ClipCopilot: %APPDATA%\ClipCopilot\config.toml
+# Изменения подхватываются сами в течение пары секунд, перезапуск не нужен.
+
+# true: Win+V открывает ClipCopilot. false: остаётся встроенный журнал Windows,
+# а ClipCopilot открывается щелчком по значку у часов.
+intercept_win_v = true
+
+# Порт для обмена с iPhone. Пока обмен не включён во вкладке «iPhone», порт закрыт.
+phone_port = 8765
+
+[history]
+# Сколько записей помнить. Закреплённые в этот счёт не входят и не удаляются.
+max_items = 200
+# Записи крупнее не сохраняются, МБ.
+max_item_mb = 16
+# false: после выхода остаются только закреплённые записи.
+# true: на диске хранится весь журнал. Файл в обоих случаях зашифрован под вашу учётную запись Windows.
+keep_after_restart = false
+# Скопированное из этих программ не запоминается. Регистр не важен.
+excluded_processes = [
+    "1Password.exe",
+    "Bitwarden.exe",
+    "KeePass.exe",
+    "KeePassXC.exe",
+    "Dashlane.exe",
+    "LastPass.exe",
+    "ProtonPass.exe",
+]

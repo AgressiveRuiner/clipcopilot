@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClipCopilot и iPhone</title>
+<style>
+:root { color-scheme: light dark; --card: #fff; --back: #f2f2f7; --text: #111; --dim: #636366; --accent: #1f6feb; }
+@media (prefers-color-scheme: dark) { :root { --card: #1c1c1e; --back: #000; --text: #fff; --dim: #a1a1a6; --accent: #60a5fa; } }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 24px 16px 48px; background: var(--back); color: var(--text); font: 17px/1.45 -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 560px; margin: 0 auto; }
+h1 { font-size: 28px; line-height: 1.2; margin: 0 0 8px; }
+h2 { font-size: 20px; margin: 0 0 8px; }
+p { margin: 0 0 12px; }
+section { background: var(--card); border-radius: 14px; padding: 16px; margin-top: 16px; }
+ol { margin: 0; padding-left: 24px; }
+li { margin-bottom: 8px; }
+input { width: 100%; font: 15px ui-monospace, monospace; padding: 12px; border: 1px solid var(--dim); border-radius: 10px; background: transparent; color: var(--text); }
+button { width: 100%; min-height: 48px; margin-top: 10px; border: 0; border-radius: 10px; background: var(--accent); color: var(--card); font: 600 17px -apple-system, sans-serif; }
+.dim { color: var(--dim); font-size: 15px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Общий буфер с компьютером</h1>
+<p>Один раз создайте две команды в приложении «Команды». Обе используют этот адрес:</p>
+
+<section>
+<input id="address" readonly aria-label="Адрес компьютера">
+<button id="copy" type="button">Скопировать адрес</button>
+<p class="dim" id="note" style="margin: 10px 0 0">В адресе есть ваш секретный ключ. Никому его не отправляйте.</p>
+</section>
+
+<section>
+<h2>С iPhone на компьютер</h2>
+<ol>
+<li>Новая команда, добавьте действие <b>«Получить буфер обмена»</b>.</li>
+<li>Добавьте <b>«Получить содержимое URL»</b> и вставьте адрес.</li>
+<li>Раскройте параметры действия. Метод: <b>POST</b>, тело запроса: <b>JSON</b>.</li>
+<li>Добавьте текстовое поле. Ключ: <b>text</b>, значение: переменная <b>«Буфер обмена»</b>.</li>
+</ol>
+</section>
+
+<section>
+<h2>С компьютера на iPhone</h2>
+<ol>
+<li>Новая команда, добавьте <b>«Получить содержимое URL»</b> и вставьте адрес. Метод оставьте <b>GET</b>.</li>
+<li>Добавьте <b>«Скопировать в буфер обмена»</b>.</li>
+</ol>
+</section>
+
+<section>
+<h2>Запуск касанием</h2>
+<p>Настройки → Универсальный доступ → Касание, внизу пункт о касании задней панели. Назначьте одну команду на двойное касание, другую на тройное.</p>
+<p class="dim" style="margin: 0">При первом запуске iPhone спросит доступ к локальной сети и буферу обмена: разрешите. iPhone и компьютер должны быть в одной сети Wi-Fi.</p>
+</section>
+</main>
+<script>
+const field = document.getElementById("address");
+const button = document.getElementById("copy");
+const key = location.pathname.split("/")[1];
+field.value = location.origin + "/" + key;
+
+// Адрес с именем компьютера лучше: он не изменится вместе с IP. Но работает не в каждой сети.
+const name = "{{NAME}}";
+if (name) {
+  const stable = "http://" + name.toLowerCase() + ".local:{{PORT}}/" + key;
+  fetch(stable + "/ping", { mode: "no-cors" }).then(() => { field.value = stable; }, () => {
+    document.getElementById("note").append(" Если роутер выдаст компьютеру другой IP, адрес в командах придётся обновить.");
+  });
+}
+
+button.addEventListener("click", () => {
+  field.focus();
+  field.setSelectionRange(0, field.value.length);
+  button.textContent = document.execCommand("copy") ? "Скопировано" : "Выделено, скопируйте вручную";
+});
+</script>
+</body>
+</html>
