@@ -47,7 +47,6 @@ const PAD: f32 = 12.0;
 const GAP: f32 = 8.0;
 const TABS: f32 = 32.0;
 const SEARCH_TOP: f32 = PAD + TABS + GAP;
-const LIST_TOP: f32 = SEARCH_TOP + 48.0;
 const LIST_BOTTOM: f32 = HEIGHT - 84.0;
 const CARD_PAD: f32 = 12.0;
 const TITLE_WIDTH: f32 = WIDTH - 2.0 * PAD - 2.0 * CARD_PAD;
@@ -335,14 +334,19 @@ impl Window {
         self.selected = index.min(self.rows.len().saturating_sub(1));
         let top: f32 = self.rows[..self.selected].iter().map(|r| r.height + GAP).sum();
         let height = self.rows.get(self.selected).map_or(0.0, |r| r.height);
-        let view = LIST_BOTTOM - LIST_TOP;
+        let view = LIST_BOTTOM - self.list_top();
         self.scroll = self.scroll.min(top).max(top + height - view);
         self.scroll_by(0.0);
     }
 
     pub fn scroll_by(&mut self, by: f32) {
         let content: f32 = self.rows.iter().map(|r| r.height + GAP).sum::<f32>() - GAP;
-        self.scroll = (self.scroll + by).min(content - (LIST_BOTTOM - LIST_TOP)).max(0.0);
+        self.scroll = (self.scroll + by).min(content - (LIST_BOTTOM - self.list_top())).max(0.0);
+    }
+
+    /// Над ответом нет вкладок и поиска, поэтому он начинается выше.
+    fn list_top(&self) -> f32 {
+        if self.view == View::Results { SEARCH_TOP + 4.0 } else { SEARCH_TOP + 48.0 }
     }
 
     /// Мышь сдвинулась. `Some`, если под ней другая карточка.
@@ -362,11 +366,12 @@ impl Window {
     }
 
     fn cards(&self) -> impl Iterator<Item = (usize, &Row, Rect)> {
-        let mut y = LIST_TOP - self.scroll;
+        let top = self.list_top();
+        let mut y = top - self.scroll;
         self.rows.iter().enumerate().filter_map(move |(i, row)| {
             let rect = Rect::new(PAD, y, WIDTH - 2.0 * PAD, row.height);
             y += row.height + GAP;
-            (rect.y + rect.h > LIST_TOP && rect.y < LIST_BOTTOM).then_some((i, row, rect))
+            (rect.y + rect.h > top && rect.y < LIST_BOTTOM).then_some((i, row, rect))
         })
     }
 
@@ -389,7 +394,7 @@ impl Window {
             View::PhoneOff | View::PhoneSetup(_) => return Hit::Nothing,
             View::List | View::Results => {}
         }
-        if (LIST_TOP..LIST_BOTTOM).contains(&y) {
+        if (self.list_top()..LIST_BOTTOM).contains(&y) {
             return self.cards().find(|(_, _, rect)| rect.contains(x, y)).map_or(Hit::Nothing, |(i, _, rect)| {
                 match (results, pin_button(rect).contains(x, y), delete_button(rect).contains(x, y)) {
                     (false, true, _) => Hit::Pin(i),
@@ -399,7 +404,7 @@ impl Window {
             });
         }
         if results {
-            return if y < LIST_TOP { Hit::Back } else { Hit::Nothing };
+            return if y < self.list_top() { Hit::Back } else { Hit::Nothing };
         }
         match () {
             _ if filter_button().contains(x, y) => Hit::OnlyPinned,
@@ -451,9 +456,9 @@ impl Window {
                 _ if self.tab == Origin::Phone => "С iPhone пока ничего не пришло",
                 _ => "Журнал пуст.\nСкопируйте что-нибудь",
             };
-            frame.centered(text, Font::Body, Rect::new(PAD, LIST_TOP, WIDTH - 2.0 * PAD, 160.0), theme.dim);
+            frame.centered(text, Font::Body, Rect::new(PAD, self.list_top(), WIDTH - 2.0 * PAD, 160.0), theme.dim);
         }
-        frame.clip(Rect::new(0.0, LIST_TOP, WIDTH, LIST_BOTTOM - LIST_TOP), |frame| {
+        frame.clip(Rect::new(0.0, self.list_top(), WIDTH, LIST_BOTTOM - self.list_top()), |frame| {
             for (i, row, rect) in self.cards() {
                 self.draw_card(frame, theme, row, rect, i == self.selected);
             }
