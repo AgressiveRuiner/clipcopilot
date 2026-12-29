@@ -49,6 +49,7 @@ const HEIGHT: f32 = 580.0;
 const PAD: f32 = 12.0;
 const GAP: f32 = 8.0;
 const TABS: f32 = 32.0;
+const FIELD_RADIUS: f32 = 12.0;
 const SEARCH_TOP: f32 = PAD + TABS + GAP;
 const LIST_BOTTOM: f32 = HEIGHT - 84.0;
 const CARD_PAD: f32 = 12.0;
@@ -543,8 +544,10 @@ impl Window {
 
     fn draw_search(&self, frame: &Frame, theme: &Palette) {
         let field = Rect::new(PAD, SEARCH_TOP, WIDTH - 2.0 * PAD - 44.0, 36.0);
-        frame.fill(field, 6.0, theme.card);
-        frame.fill(Rect::new(field.x + 2.0, field.y + 34.0, field.w - 4.0, 2.0), 1.0, theme.accent);
+        // Поле как строка ввода в приложении Claude: светлее окна, скруглённое, с тонкой рамкой.
+        let (fill, edge) = if *theme == look::DARK { (theme.edge, theme.selected) } else { (theme.card, theme.edge) };
+        frame.fill(field, FIELD_RADIUS, fill);
+        frame.outline(field, FIELD_RADIUS, 1.0, edge);
         frame.centered(SEARCH, Font::Icon, Rect::new(field.x, field.y, 36.0, 36.0), theme.dim);
         let text = Rect::new(field.x + 36.0, field.y, field.w - 48.0, 36.0);
         // Длинный запрос показывается с конца: там идёт набор.
@@ -561,7 +564,10 @@ impl Window {
         frame.fill(Rect::new(caret, field.y + 9.0, 1.5, 18.0), 0.0, theme.text);
 
         let filter = filter_button();
-        frame.fill(filter, 6.0, if self.only_pinned { theme.accent } else { theme.card });
+        frame.fill(filter, FIELD_RADIUS, if self.only_pinned { theme.accent } else { fill });
+        if !self.only_pinned {
+            frame.outline(filter, FIELD_RADIUS, 1.0, edge);
+        }
         frame.centered(PIN, Font::Icon, filter, if self.only_pinned { theme.on_accent } else { theme.text });
     }
 
