@@ -115,7 +115,7 @@ impl Painter {
             let body = format(w!("Segoe UI"), 14.0)?;
             // Одинаковая высота строк, даже если в тексте есть эмодзи или иероглифы.
             body.SetLineSpacing(DWRITE_LINE_SPACING_METHOD_UNIFORM, LINE, 15.0)?;
-            let small = format(w!("Segoe UI"), 12.0)?;
+            let small = format(w!("Segoe UI"), 13.0)?;
             let icon = format(icons, 14.0)?;
             for format in [&body, &small] {
                 let sign = dwrite.CreateEllipsisTrimmingSign(format)?;
