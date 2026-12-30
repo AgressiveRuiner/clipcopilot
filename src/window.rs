@@ -536,6 +536,7 @@ impl Window {
         };
         let button = phone_button();
         frame.fill(button, 6.0, theme.card);
+        frame.outline(button, 6.0, 1.0, theme.edge);
         frame.centered(label, Font::Body, button, theme.text);
         if let Status::Error(error) = &self.status {
             frame.text(error, Rect::new(PAD, button.y - 4.0 * LINE, WIDTH - 2.0 * PAD, 3.0 * LINE), theme.error);
@@ -545,7 +546,7 @@ impl Window {
     fn draw_search(&self, frame: &Frame, theme: &Palette) {
         let field = Rect::new(PAD, SEARCH_TOP, WIDTH - 2.0 * PAD - 44.0, 36.0);
         // Поле как строка ввода в приложении Claude: светлее окна, скруглённое, с тонкой рамкой.
-        let (fill, edge) = if *theme == look::DARK { (theme.edge, theme.selected) } else { (theme.card, theme.edge) };
+        let (fill, edge) = if *theme == look::DARK { (0x303030, 0x404040) } else { (theme.card, theme.edge) };
         frame.fill(field, FIELD_RADIUS, fill);
         frame.outline(field, FIELD_RADIUS, 1.0, edge);
         frame.centered(SEARCH, Font::Icon, Rect::new(field.x, field.y, 36.0, 36.0), theme.dim);
@@ -578,9 +579,8 @@ impl Window {
 
     fn draw_card(&self, frame: &mut Frame, theme: &Palette, row: &Row, rect: Rect, selected: bool) {
         frame.fill(rect, 6.0, if selected { theme.selected } else { theme.card });
-        if selected {
-            frame.outline(rect, 6.0, 1.5, theme.accent);
-        }
+        let (width, edge) = if selected { (1.5, theme.accent) } else { (1.0, theme.edge) };
+        frame.outline(rect, 6.0, width, edge);
         let body = Rect::new(rect.x + CARD_PAD, rect.y + CARD_PAD, TITLE_WIDTH, rect.h - 2.0 * CARD_PAD - META);
         match (&row.thumb, &row.source) {
             (Some(thumb), Source::History(id, _)) => {
@@ -626,6 +626,7 @@ impl Window {
         frame.line(text, Font::Small, status, color);
         let button = |rect: Rect, label: &str, enabled: bool| {
             frame.fill(rect, 6.0, theme.card);
+            frame.outline(rect, 6.0, 1.0, theme.edge);
             frame.centered(label, Font::Body, rect, if enabled { theme.text } else { theme.dim });
         };
         button(layout_button(), tr("Раскладка  Ctrl+L", "Layout  Ctrl+L", "Tastatură  Ctrl+L"), self.can_swap);
